@@ -2269,8 +2269,8 @@ function postTurn() {
     if (run.totalTurns % 5 === 0) log("お腹が空いて HP が減っている…！", "warn");
     if (run.hp <= 0) { die("空腹で力尽きてしまった…"); return; }
   } else if (run.fullness <= 20) slimeSay("hunger");
-  /* HP自然回復（毎ターン。満腹度が0でも止まらない。回復の腕輪で量が増える） */
-  if (run.hp > 0) {
+  /* HP自然回復（毎ターン。空腹時＝満腹度0の時だけ止まる。回復の腕輪で量が増える） */
+  if (run.hp > 0 && run.fullness > 0) {
     const rg = hasBraceletEffect(p, "regen") ? TUNING.hpRegenBracelet : TUNING.hpRegen;
     run.hp = Math.min(run.maxHp, run.hp + randi(rg[0], rg[1]));
   }
