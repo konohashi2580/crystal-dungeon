@@ -944,10 +944,11 @@ function showScreen(id) {
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
   window.scrollTo(0, 0);
 }
-function openModal(html) { $("#modal").innerHTML = html; $("#modal-back").classList.add("on"); }
-function closeModal() { $("#modal-back").classList.remove("on"); $("#modal").innerHTML = ""; }
+let modalLock = false; // true の間は背景クリックや Esc で閉じられない（死亡モーダル用）
+function openModal(html, opts) { $("#modal").innerHTML = html; $("#modal-back").classList.add("on"); modalLock = !!(opts && opts.lock); }
+function closeModal() { modalLock = false; $("#modal-back").classList.remove("on"); $("#modal").innerHTML = ""; }
 function modalOpen() { return $("#modal-back").classList.contains("on"); }
-$("#modal-back").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
+$("#modal-back").addEventListener("click", (e) => { if (e.target === e.currentTarget && !modalLock) closeModal(); });
 
 function log(msg, cls) {
   const box = $("#logbox"); if (!box) return;
@@ -3199,7 +3200,7 @@ function die(cause) {
   const floor = run.floor;
   openModal("<h2>力尽きた…</h2><p>" + escapeHtml(cause) + "</p>" +
     "<p>" + floor + "階で倒れた。持ち物 " + lostItems + " 個と " + lostMoney + " マニを全て失った。（倉庫と銀行の分は無事）</p>" +
-    '<div class="close-row"><button class="primary" id="m-village">村に戻る</button></div>');
+    '<div class="close-row"><button class="primary" id="m-village">村に戻る</button></div>', { lock: true });
   $("#m-village").addEventListener("click", () => { closeModal(); endRunCommon(); enterVillage(); });
   SAVE.run = null; run = null; G = null;
   savePersist();
@@ -3303,7 +3304,7 @@ document.addEventListener("keydown", (e) => {
   if (!$("#screen-game").classList.contains("active")) return;
   if (e.key === "Escape") {
     if (aim) { cancelAim(); render(); return; }
-    if (modalOpen()) { closeModal(); return; }
+    if (modalOpen()) { if (!modalLock) closeModal(); return; }
     return;
   }
   if (modalOpen()) return;
