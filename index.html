@@ -532,7 +532,7 @@ const TRAP_TYPES = [
   { id: "warp",   name: "ワープの罠" },
   { id: "bomb",   name: "爆発の罠" },
 ];
-const DUNGEON = { name: "はじまりの洞窟", floors: 8, w: 54, h: 36 };
+const DUNGEON = { name: "はじまりの洞窟", floors: 8, w: 40, h: 27 };
 
 /* 村の店の在庫 */
 const ITEM_SHOP_STOCK = ["biscuit", "biscuit_l", "yakusou", "gedokusou", "sc_chishiki", "sc_taikyaku", "pot_hozon"];
@@ -1397,6 +1397,17 @@ function nextFloor() {
 }
 
 /* ---- フロア生成：部屋＋通路（本家並みの広さ） ---- */
+function nearestRoomId(room, candIds, rooms) {
+  /* 候補の中で中心同士のマンハッタン距離が一番小さい部屋のid。
+     通路の総延長を抑えるため、接続先はランダムでなく最寄りの部屋を選ぶ */
+  let best = candIds[0], bd = Infinity;
+  for (const id of candIds) {
+    const r = rooms[id];
+    const d = Math.abs(r.cx - room.cx) + Math.abs(r.cy - room.cy);
+    if (d < bd) { bd = d; best = id; }
+  }
+  return best;
+}
 function genFloor(floorNum) {
   const W = DUNGEON.w, H = DUNGEON.h;
   let grid, roomId, rooms;
@@ -1404,7 +1415,7 @@ function genFloor(floorNum) {
     grid = Array.from({ length: H }, () => Array(W).fill(1)); // 1=壁 0=床
     roomId = Array.from({ length: H }, () => Array(W).fill(-1));
     rooms = [];
-    const want = randi(6, 9);
+    const want = randi(7, 10);
     for (let i = 0; i < want * 3 && rooms.length < want; i++) {
       const rw = randi(5, 10), rh = randi(4, 7);
       const rx = randi(2, W - rw - 2), ry = randi(2, H - rh - 2);
@@ -1421,10 +1432,10 @@ function genFloor(floorNum) {
     const order = shuffle(rooms.map((_, i) => i));
     const linked = [order[0]];
     for (let i = 1; i < order.length; i++) {
-      connectRooms(grid, roomId, rooms[order[i]], rooms[choice(linked)]);
+      connectRooms(grid, roomId, rooms[order[i]], rooms[nearestRoomId(rooms[order[i]], linked, rooms)]);
       linked.push(order[i]);
     }
-    connectRooms(grid, roomId, rooms[0], rooms[rooms.length - 1]);
+    connectRooms(grid, roomId, rooms[0], rooms[nearestRoomId(rooms[0], rooms.map((_, i) => i).filter(i => i !== 0), rooms)]);
     // 採用条件：全ての床マスへ到達できること、「部屋に接する通路マスが
     // 同じ部屋に接したまま隣り合う（連続接触）」箇所が無いこと、そして
     // 全ての部屋の外周リング（四隅を含む）が「扉マス以外は壁・角は必ず壁」を
