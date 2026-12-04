@@ -945,10 +945,11 @@ function showScreen(id) {
   window.scrollTo(0, 0);
 }
 let modalLock = false; // true の間は背景クリックや Esc で閉じられない（死亡モーダル用）
-function openModal(html, opts) { $("#modal").innerHTML = html; $("#modal-back").classList.add("on"); modalLock = !!(opts && opts.lock); }
+let modalOpenedAt = 0;
+function openModal(html, opts) { $("#modal").innerHTML = html; $("#modal-back").classList.add("on"); modalLock = !!(opts && opts.lock); modalOpenedAt = Date.now(); }
 function closeModal() { modalLock = false; $("#modal-back").classList.remove("on"); $("#modal").innerHTML = ""; }
 function modalOpen() { return $("#modal-back").classList.contains("on"); }
-$("#modal-back").addEventListener("click", (e) => { if (e.target === e.currentTarget && !modalLock) closeModal(); });
+$("#modal-back").addEventListener("click", (e) => { if (e.target === e.currentTarget && !modalLock && Date.now() - modalOpenedAt > 250) closeModal(); });
 
 function log(msg, cls) {
   const box = $("#logbox"); if (!box) return;
@@ -2513,7 +2514,8 @@ function onStepOnto(x, y, p) {
       if (!isIdentified(fi.item) && !["weapon", "shield"].includes(defOf(fi.item).cat)) slimeSay("unidentified");
     }
   }
-  if (G.grid[y][x] === 2) log("階段がある。（足元ボタンで降りる）");
+  /* 階段に乗ったら、そのターンに自動で「降りる／やめる」を出す */
+  if (G.grid[y][x] === 2 && G.px === x && G.py === y && run && run.hp > 0 && !modalOpen()) openStairsModal();
 }
 function triggerTrap(t, p) {
   const def = TRAP_TYPES.find(x => x.id === t.type);
@@ -2535,6 +2537,23 @@ function triggerTrap(t, p) {
     damagePlayer(dmg, "爆発の罠", { itemDamage: true });
   }
 }
+function openStairsModal() {
+  if (run.floor >= DUNGEON.floors) {
+    openModal("<h2>ダンジョン踏破！</h2><p>8階の階段を降りれば、生還して村に戻る。持ち物とマニはそのまま持ち帰れる。</p>" +
+      '<div class="close-row"><button class="primary" id="m-clear">降りて踏破する</button><button id="m-stay">やめる</button></div>');
+    $("#m-clear").addEventListener("click", () => { closeModal(); clearDive(); });
+    $("#m-stay").addEventListener("click", closeModal);
+  } else {
+    openModal("<h2>階段</h2><p>" + (run.floor + 1) + "階へ降りる？</p>" +
+      '<div class="close-row"><button class="primary" id="m-down">降りる</button><button id="m-stay">やめる</button></div>');
+    $("#m-down").addEventListener("click", () => {
+      closeModal();
+      log(run.floor + 1 + "階に降りた。");
+      nextFloor();
+    });
+    $("#m-stay").addEventListener("click", closeModal);
+  }
+}
 function footAction() {
   if (!run || modalOpen() || aim) return;
   const p = currentProfile();
@@ -2542,24 +2561,7 @@ function footAction() {
   if (G.shop && Math.abs(G.shop.kx - G.px) <= 1 && Math.abs(G.shop.ky - G.py) <= 1 && run.facing[0] === G.shop.kx - G.px && run.facing[1] === G.shop.ky - G.py) {
     talkShopkeeper(); return;
   }
-  if (G.grid[G.py][G.px] === 2) {
-    if (run.floor >= DUNGEON.floors) {
-      openModal("<h2>ダンジョン踏破！</h2><p>8階の階段を降りれば、生還して村に戻る。持ち物とマニはそのまま持ち帰れる。</p>" +
-        '<div class="close-row"><button class="primary" id="m-clear">降りて踏破する</button><button id="m-stay">まだ残る</button></div>');
-      $("#m-clear").addEventListener("click", () => { closeModal(); clearDive(); });
-      $("#m-stay").addEventListener("click", closeModal);
-    } else {
-      openModal("<h2>階段</h2><p>" + (run.floor + 1) + "階へ降りる？</p>" +
-        '<div class="close-row"><button class="primary" id="m-down">降りる</button><button id="m-stay">まだ残る</button></div>');
-      $("#m-down").addEventListener("click", () => {
-        closeModal();
-        log(run.floor + 1 + "階に降りた。");
-        nextFloor();
-      });
-      $("#m-stay").addEventListener("click", closeModal);
-    }
-    return;
-  }
+  if (G.grid[G.py][G.px] === 2) { openStairsModal(); return; }
   waitTurn();
 }
 function talkShopkeeper() {
