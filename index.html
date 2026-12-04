@@ -352,8 +352,8 @@ const TUNING = {
   lvUpStrMin: 1, lvUpStrMaxCap: 6, // ちから +1〜(最大6、レベルで増加)
   expTable: [0, 4, 10, 20, 35, 55, 85, 125, 180, 250], // Lv2〜Lv10 の累計必要経験値
   expGrowthAfter: 1.45,
-  hpRegenTurns: 10,           // 10ターンでHP+1
-  hpRegenTurnsBracelet: 4,    // 回復の腕輪
+  hpRegen: [1, 2],            // 毎ターンHP+1〜2
+  hpRegenBracelet: [2, 3],    // 回復の腕輪（毎ターンHP+2〜3）
   hungerTurns: 8,             // 8ターンで満腹度-1
   fullnessMax: 100,
   fullnessOvercap: 10,        // 満タン時の蓄え上限
@@ -2269,10 +2269,10 @@ function postTurn() {
     if (run.totalTurns % 5 === 0) log("お腹が空いて HP が減っている…！", "warn");
     if (run.hp <= 0) { die("空腹で力尽きてしまった…"); return; }
   } else if (run.fullness <= 20) slimeSay("hunger");
-  /* HP自然回復 */
-  const regenTurns = hasBraceletEffect(p, "regen") ? TUNING.hpRegenTurnsBracelet : TUNING.hpRegenTurns;
-  if (run.hp > 0 && run.fullness > 0 && run.totalTurns % regenTurns === 0) {
-    run.hp = Math.min(run.maxHp, run.hp + 1);
+  /* HP自然回復（毎ターン。回復の腕輪で量が増える） */
+  if (run.hp > 0 && run.fullness > 0) {
+    const rg = hasBraceletEffect(p, "regen") ? TUNING.hpRegenBracelet : TUNING.hpRegen;
+    run.hp = Math.min(run.maxHp, run.hp + randi(rg[0], rg[1]));
   }
   /* 毒 */
   if (run.status.poison && run.totalTurns % 3 === 0) {
@@ -3240,6 +3240,7 @@ function openGameMenu() {
     openModal("<h2>遊び方</h2><div class='muted' style='line-height:1.8'>" +
       SLIME_LINES.intro.map(l => "・" + l).join("<br>") +
       "<br>・攻撃ボタンは向いている方向に攻撃。敵の隣に移動しても攻撃になる。" +
+      "<br>・足元ボタンを長押しすると、その場で足踏みしてターンを進められる（HPの回復待ちに）。" +
       "<br>・壁を挟んだ斜めへの移動と近接攻撃はできない（敵も同じ）。" +
       "<br>・矢・石ボタンは装備なしで矢か石を投げる（持っていれば）。" +
       "<br>・操作ボタンの配置は、このメニューから右利き／左利きに切り替えられるよ。" +
@@ -3257,7 +3258,30 @@ function openGameMenu() {
 /* ================= 入力 ================= */
 $("#btn-inventory").addEventListener("click", () => { if (run && !aim) openInventory(); });
 $("#btn-gamemenu").addEventListener("click", () => { if (run && !aim) openGameMenu(); });
-$("#btn-foot").addEventListener("click", () => footAction());
+/* 足元ボタン：タップで足元アクション、長押しで足踏み（ターン経過）をリピート。
+   移動ボタンと同じ長押し方式（340ms後から150ms間隔）。click はキーボード等の
+   フォールバック用で、ポインタ操作直後の click は二重実行にならないよう弾く */
+(() => {
+  const b = $("#btn-foot");
+  let timer = null, repeat = null, pointerAt = 0;
+  const stop = () => { clearTimeout(timer); clearInterval(repeat); timer = repeat = null; };
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    pointerAt = Date.now();
+    footAction();
+    timer = setTimeout(() => {
+      if (!run || modalOpen()) return;
+      repeat = setInterval(() => {
+        if (!run || modalOpen()) { stop(); return; }
+        waitTurn();
+      }, 150);
+    }, 340);
+  });
+  b.addEventListener("pointerup", stop);
+  b.addEventListener("pointerleave", stop);
+  b.addEventListener("pointercancel", stop);
+  b.addEventListener("click", () => { if (Date.now() - pointerAt > 500) footAction(); });
+})();
 $("#btn-attack").addEventListener("click", () => {
   if (!run || modalOpen()) return;
   if (aim) return;
