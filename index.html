@@ -268,7 +268,7 @@
         <div class="row">
           <div class="grow">
             <div class="dotfont" style="font-size:21px">はじまりの洞窟</div>
-            <div class="muted">始まりの村の近郊にある洞窟。全8階。村の古老いわく、奥には何か光るものがあるらしい…？</div>
+            <div class="muted">始まりの村の近郊にある洞窟。村の古老いわく、奥には何か光るものがあるらしい…？</div>
           </div>
           <button class="primary" id="btn-dive" style="min-height:60px; font-size:17px">ダンジョンへ出発</button>
           <button class="primary" id="btn-resume" style="min-height:60px; font-size:17px; display:none">冒険のつづき</button>
@@ -544,7 +544,7 @@ const SLIME_LINES = {
     "ぼくはミニスライム！　これから冒険の案内をするよ。",
     "移動は方向ボタンかキー。敵にぶつかると攻撃になるよ。",
     "お腹が減るとHPが減っちゃう。ビスケットを食べるのを忘れずに！",
-    "階段で下の階へ。8階の階段を降りればダンジョン踏破だよ。",
+    "階段で下の階へ。一番下の階の階段を降りればダンジョン踏破だよ。",
     "死んだら持っている物もマニも全部なくなる。村の倉庫と銀行をうまく使ってね。",
   ],
   firstItem: "アイテムは歩いて乗ると拾えるよ。「持ち物」から使う・装備するんだ。",
@@ -554,7 +554,7 @@ const SLIME_LINES = {
   wind1: "…なんだか風の音が聞こえる。長居しすぎると風に飛ばされて、死亡扱いになっちゃうよ。",
   monsterHouse: "モンスターハウスだ！　囲まれる前に戦うか逃げるか決めて！",
   shop: "お店だよ。拾った商品はレジでお会計。払わずに出ようとすると止められるからね。",
-  floor8: "最深階だよ！　この階の階段を降りれば踏破。がんばって！",
+  floor8: "だいぶ深くまで来たね！　敵も強くなってるから気をつけて。",
   unidentified: "そのアイテム、正体不明だね。使うと名前が分かるものもあるよ。持ち物の画面からメモ名をつければ、同じ種類を見分けられるんだ。",
 };
 
@@ -2538,21 +2538,17 @@ function triggerTrap(t, p) {
   }
 }
 function openStairsModal() {
-  if (run.floor >= DUNGEON.floors) {
-    openModal("<h2>ダンジョン踏破！</h2><p>8階の階段を降りれば、生還して村に戻る。持ち物とマニはそのまま持ち帰れる。</p>" +
-      '<div class="close-row"><button class="primary" id="m-clear">降りて踏破する</button><button id="m-stay">やめる</button></div>');
-    $("#m-clear").addEventListener("click", () => { closeModal(); clearDive(); });
-    $("#m-stay").addEventListener("click", closeModal);
-  } else {
-    openModal("<h2>階段</h2><p>" + (run.floor + 1) + "階へ降りる？</p>" +
-      '<div class="close-row"><button class="primary" id="m-down">降りる</button><button id="m-stay">やめる</button></div>');
-    $("#m-down").addEventListener("click", () => {
-      closeModal();
-      log(run.floor + 1 + "階に降りた。");
-      nextFloor();
-    });
-    $("#m-stay").addEventListener("click", closeModal);
-  }
+  /* 最深部でも他の階と同じ表示にする（初見で最下層と分からないように） */
+  const isLast = run.floor >= DUNGEON.floors;
+  openModal("<h2>階段</h2><p>下の階へ降りる？</p>" +
+    '<div class="close-row"><button class="primary" id="m-down">降りる</button><button id="m-stay">やめる</button></div>');
+  $("#m-down").addEventListener("click", () => {
+    closeModal();
+    if (isLast) { clearDive(); return; }
+    log(run.floor + 1 + "階に降りた。");
+    nextFloor();
+  });
+  $("#m-stay").addEventListener("click", closeModal);
 }
 function footAction() {
   if (!run || modalOpen() || aim) return;
